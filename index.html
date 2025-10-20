@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Black & Red LUT Converter — Export .CUBE</title>
+<style>
+  :root{
+    --bg:#0b0b0b;
+    --panel:#0f0f0f;
+    --accent:#d61a21;
+    --muted:#9a9a9a;
+    --glass: rgba(255,255,255,0.03);
+    --radius:12px;
+    --gap:14px;
+  }
+  html,body{height:100%; margin:0; font-family:Inter,system-ui,Segoe UI,Roboto,Helvetica,Arial; background:linear-gradient(180deg,#050505 0%, #0b0b0b 100%); color:#fff}
+  .wrap{max-width:1100px; margin:28px auto; padding:22px; display:grid; grid-template-columns: 460px 1fr; gap:20px; align-items:start}
+  .card{background:var(--panel); border-radius:var(--radius); padding:18px; box-shadow:0 6px 30px rgba(0,0,0,0.6); border:1px solid rgba(255,255,255,0.03)}
+  .sidebar .title{display:flex; align-items:center; gap:12px}
+  .logo{width:48px; height:48px; border-radius:10px; background:linear-gradient(135deg,#2b0000,#4b0a0a); display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--accent); font-size:18px; box-shadow:inset 0 -6px 20px rgba(0,0,0,0.4)}
+  h1{font-size:18px;margin:0}
+  p.small{color:var(--muted); font-size:13px; margin-top:6px}
+  .uploader{margin-top:16px; display:flex; gap:12px; align-items:center}
+  .upload-btn{background:transparent; border:1px dashed rgba(255,255,255,0.07); padding:10px 12px; color:var(--muted); border-radius:10px; cursor:pointer}
+  .controls{display:grid; gap:12px; margin-top:20px}
+  label.range{display:flex; gap:10px; align-items:center; justify-content:space-between; color:var(--muted); font-size:13px}
+  input[type="range"]{width:100%}
+  .preview-card{display:flex; flex-direction:column; gap:12px; align-items:stretch}
+  .canvas-wrap{background:linear-gradient(180deg,#070707,#0d0d0d); border-radius:10px; padding:10px; display:flex; justify-content:center; align-items:center; min-height:360px; border:1px solid rgba(255,255,255,0.03)}
+  canvas{max-width:100%; border-radius:8px}
+  .btns{display:flex; gap:12px; margin-top:12px; align-items:center}
+  button.primary{background:var(--accent); border:none; padding:10px 14px; border-radius:10px; color:#fff; cursor:pointer; font-weight:600}
+  button.ghost{background:transparent; border:1px solid rgba(255,255,255,0.06); color:var(--muted); padding:8px 12px; border-radius:8px; cursor:pointer}
+  .meta{display:flex; gap:10px; color:var(--muted); font-size:13px; align-items:center}
+  .small-note{font-size:12px; color:var(--muted); margin-top:8px}
+  footer{max-width:1100px; margin:10px auto; color:var(--muted); font-size:12px; text-align:center}
+  .file-name{font-size:13px; color:#fff; font-weight:600}
+  /* responsive */
+  @media(max-width:980px){
+    .wrap{grid-template-columns:1fr; padding:16px}
+    .canvas-wrap{min-height:260px}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="card sidebar">
+    <div class="title">
+      <div class="logo">LUT</div>
+      <div>
+        <h1>Black & Red LUT Converter</h1>
+        <p class="small">Upload an image, tune the grade, export a .CUBE 3D LUT (17³). Clean, minimal, and fast.</p>
+      </div>
+    </div>
+
+    <div class="uploader">
+      <input id="fileInput" type="file" accept="image/*" style="display:none">
+      <button class="upload-btn" id="chooseBtn">Choose Image</button>
+      <div style="flex:1">
+        <div id="fileInfo" class="file-name">No image selected</div>
+        <div class="small-note">Supported: PNG, JPG, WebP. Max ~25MB (browser limits)</div>
+      </div>
+    </div>
+
+    <div class="controls">
+      <div>
+        <label class="range">Exposure <span id="exVal">0.00</span></label>
+        <input id="exposure" type="range" min="-2" max="2" step="0.01" value="0">
+      </div>
+      <div>
+        <label class="range">Contrast <span id="ctVal">0%</span></label>
+        <input id="contrast" type="range" min="-100" max="100" step="1" value="0">
+      </div>
+      <div>
+        <label class="range">Saturation <span id="satVal">0%</span></label>
+        <input id="saturation" type="range" min="-100" max="200" step="1" value="0">
+      </div>
+      <div>
+        <label class="range">Temperature <span id="tempVal">0</span></label>
+        <input id="temperature" type="range" min="-100" max="100" step="1" value="0">
+      </div>
+      <div>
+        <label class="range">Tint <span id="tintVal">0</span></label>
+        <input id="tint" type="range" min="-100" max="100" step="1" value="0">
+      </div>
+      <div>
+        <label class="range">Gamma <span id="gammaVal">1.00</span></label>
+        <input id="gamma" type="range" min="0.2" max="3" step="0.01" value="1">
+      </div>
+      <div style="display:flex; gap:8px; margin-top:8px;">
+        <button class="primary" id="defaultBtn">Reset</button>
+        <button class="ghost" id="applyBtn">Apply & Preview</button>
+      </div>
+    </div>
+
+    <div style="margin-top:18px; color:var(--muted); font-size:13px">
+      Tip: adjust sliders then click <strong>Export .CUBE</strong>. The exported cube reproduces the same grade.
+    </div>
+  </div>
+
+  <div class="card preview-card">
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <div>
+        <div style="font-weight:700">Preview</div>
+        <div class="meta"><span id="imgSize">No image</span> • <span id="lutSize">LUT size: 17³</span></div>
+      </div>
+      <div class="btns">
+        <button class="ghost" id="downloadPreview">Download Preview</button>
+        <button class="primary" id="exportCube">Export .CUBE</button>
+      </div>
+    </div>
+
+    <div class="canvas-wrap" id="canvasWrap">
+      <canvas id="previewCanvas" width="800" height="600"></canvas>
+    </div>
+
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px">
+      <div class="small-note">Generated .CUBE will be ASCII, 17×17×17, compatible with most color apps.</div>
+      <div style="color:var(--muted); font-size:13px">Made for simple & fast LUT creation</div>
+    </div>
+  </div>
+</div>
+
+<footer>Built with ❤️ — Black & Red UI. Save this file and host anywhere (static HTML). </footer>
+
+<script>
+/*
+  LUT Converter — client-side.
+  Strategy:
+    - Apply user adjustments to the preview image via pixel manipulation (canvas).
+    - To export .CUBE: iterate over a 3D grid (size = N), treat each grid entry as input RGB in [0..1],
+      run it through the same transform function, and write the mapped RGB to the cube file.
+    - We use a simple color pipeline: exposure, contrast, saturation, temperature/tint matrix,
+      gamma correction. This creates predictable color transforms that most graders expect.
+*/
+
+const fileInput = document.getElementById('fileInput');
+const chooseBtn = document.getElementById('chooseBtn');
+const fileInfo = document.getElementById('fileInfo');
+const previewCanvas = document.getElementById('previewCanvas');
+const ctx = previewCanvas.getContext('2d', { willReadFrequently: true });
+
+const exposure = document.getElementById('exposure');
+const contrast = document.getElementById('contrast');
+const saturation = document.getElementById('saturation');
+const temperature = document.getElementById('temperature');
+const tint = document.getElementById('tint');
+const gamma = document.getElementById('gamma');
+
+const exVal = document.getElementById('exVal');
+const ctVal = document.getElementById('ctVal');
+const satVal = document.getElementById('satVal');
+const tempVal = document.getElementById('tempVal');
+const tintVal = document.getElementById('tintVal');
+const gammaVal = document.getElementById('gammaVal');
+
+const applyBtn = document.getElementById('applyBtn');
+const defaultBtn = document.getElementById('defaultBtn');
+const exportCubeBtn = document.getElementById('exportCube');
+const downloadPreview = document.getElementById('downloadPreview');
+const imgSizeLabel = document.getElementById('imgSize');
+
+let currentImage = null;
+
+// update label values
+function updateLabels(){
+  exVal.textContent = Number(exposure.value).toFixed(2);
+  ctVal.textContent = ${contrast.value}%;
+  satVal.textContent = ${saturation.value}%;
+  tempVal.textContent = temperature.value;
+  tintVal.textContent = tint.value;
+  gammaVal.textContent = Number(gamma.value).toFixed(2);
+}
+updateLabels();
+
+chooseBtn.addEventListener('click', ()=> fileInput.click());
+fileInput.addEventListener('change', handleFile);
+
+applyBtn.addEventListener('click', ()=>{
+  if (!currentImage) return alert('Please choose an image first.');
+  renderPreview();
+});
+
+defaultBtn.addEventListener('click', ()=>{
+  exposure.value=0; contrast.value=0; saturation.value=0; temperature.value=0; tint.value=0; gamma.value=1;
+  updateLabels();
+  if (currentImage) renderPreview();
+});
+
+[exposure,contrast,saturation,temperature,tint,gamma].forEach(inp=>{
+  inp.addEventListener('input', ()=> {
+    updateLabels();
+    // live preview
+    if (currentImage) renderPreview();
+  });
+});
+
+downloadPreview.addEventListener('click', ()=>{
+  if (!currentImage) return alert('No preview to download');
+  const a = document.createElement('a');
+  a.href = previewCanvas.toDataURL('image/png');
+  a.download = 'preview.png';
+  a.click();
+});
+
+// Main image loading
+function handleFile(e){
+  const f = e.target.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = function(ev){
+    const img = new Image();
+    img.onload = function(){
+      currentImage = img;
+      fileInfo.textContent = f.name;
+      imgSizeLabel.textContent = ${img.width}×${img.height}px;
+      // Fit canvas to image but keep max dims
+      const maxW = 1000;
+      const maxH = 700;
+      let w = img.width, h = img.height;
+      const scale = Math.min(maxW/w, maxH/h, 1);
+      w = Math.round(w*scale); h = Math.round(h*scale);
+      previewCanvas.width = w; previewCanvas.height = h;
+      renderPreview();
+    }
+    img.src = ev.target.result;
+  }
+  reader.readAsDataURL(f);
+}
+
+// Color processing pipeline functions
+function clamp01(v){ return Math.min(1, Math.max(0, v)); }
+function srgbToLinear(c){
+  // c in [0..1]
+  if (c <= 0.04045) return c / 12.92;
+  return Math.pow((c + 0.055) / 1.055, 2.4);
+}
+function linearToSrgb(c){
+  if (c <= 0.0031308) return c * 12.92;
+  return 1.055 * Math.pow(c, 1/2.4) - 0.055;
+}
+
+// Apply the grade math to an RGB triple in [0..1] (linear pipeline)
+function applyGradeToRgb(r,g,b){
+  // Convert to linear
+  let R = srgbToLinear(clamp01(r));
+  let G = srgbToLinear(clamp01(g));
+  let B = srgbToLinear(clamp01(b));
+
+  // 1) Exposure (EV) as multiplier
+  const ev = Number(exposure.value); // -2..2
+  const exposureMul = Math.pow(2, ev);
+  R *= exposureMul; G *= exposureMul; B *= exposureMul;
+
+  // 2) Contrast — simple pivot contrast around 0.5 (linear)
+  const contrastVal = Number(contrast.value) / 100; // -1..1
+  const pivot = 0.5;
+  R = pivot + (R - pivot) * (1 + contrastVal);
+  G = pivot + (G - pivot) * (1 + contrastVal);
+  B = pivot + (B - pivot) * (1 + contrastVal);
+
+  // 3) Saturation — via luminance mix
+  const sat = Number(saturation.value) / 100; // -1..2
+  // Rec.709 luminance
+  const lum = 0.2126*R + 0.7152*G + 0.0722*B;
+  R = lum + (R - lum) * (1 + sat);
+  G = lum + (G - lum) * (1 + sat);
+  B = lum + (B - lum) * (1 + sat);
+
+  // 4) Temp/Tint — small matrix via warm/cool shifting
+  const temp = Number(temperature.value) / 100; // -1..1
+  const tn = Number(tint.value) / 100; // -1..1
+  // A simple approximation: adjust R and B using temp, and G using tint
+  R = R + temp * 0.05 - tn * 0.01;
+  G = G + tn * 0.03;
+  B = B - temp * 0.05 + tn * 0.01;
+
+  // 5) Gamma (applied as power on linear)
+  const gval = Number(gamma.value);
+  if (gval > 0){
+    R = Math.pow(Math.max(0, R), 1 / gval);
+    G = Math.pow(Math.max(0, G), 1 / gval);
+    B = Math.pow(Math.max(0, B), 1 / gval);
+  }
+
+  // Back to sRGB
+  R = clamp01(linearToSrgb(R));
+  G = clamp01(linearToSrgb(G));
+  B = clamp01(linearToSrgb(B));
+  return [R,G,B];
+}
+
+// Apply pipeline to canvas image
+function renderPreview(){
+  const img = currentImage;
+  if (!img) return;
+  // draw source into an offscreen canvas to read pixels at full
+  const w = previewCanvas.width, h = previewCanvas.height;
+  // Use a temporary canvas to scale image to preview dimensions
+  const tmp = document.createElement('canvas');
+  tmp.width = w; tmp.height = h;
+  const tctx = tmp.getContext('2d');
+  tctx.drawImage(img, 0, 0, w, h);
+  const imageData = tctx.getImageData(0,0,w,h);
+  const px = imageData.data;
+  // Loop pixels and apply grade
+  for (let i=0;i<px.length;i+=4){
+    const r = px[i]/255, g = px[i+1]/255, b = px[i+2]/255;
+    const out = applyGradeToRgb(r,g,b);
+    px[i] = Math.round(out[0]*255);
+    px[i+1] = Math.round(out[1]*255);
+    px[i+2] = Math.round(out[2]*255);
+    // preserve alpha
+  }
+  ctx.putImageData(imageData, 0, 0);
+}
+
+// Export .cube file
+function generateCube(size = 17){
+  // Build header
+  let lines = [];
+  lines.push("# Generated by Black & Red LUT Converter");
+  lines.push("TITLE \"Exported LUT\"");
+  lines.push("LUT_3D_SIZE " + size);
+  // The expected convention: iterate b,g,r or r,g,b? Many apps expect R fastest, but the common format in .cube is:
+  // for b in 0..size-1:
+  //  for g in 0..size-1:
+  //    for r in 0..size-1:
+  //      write R' G' B'
+  // We'll use that order which is widely used.
+  for (let bz=0; bz<size; bz++){
+    for (let gy=0; gy<size; gy++){
+      for (let rx=0; rx<size; rx++){
+        const r = rx / (size - 1);
+        const g = gy / (size - 1);
+        const b = bz / (size - 1);
+        const out = applyGradeToRgb(r,g,b);
+        // Each channel in decimal [0..1] with 6 decimals
+        lines.push(${out[0].toFixed(6)} ${out[1].toFixed(6)} ${out[2].toFixed(6)});
+      }
+    }
+  }
+  return lines.join("\n");
+}
+
+exportCubeBtn.addEventListener('click', ()=>{
+  // generate and download file
+  const size = 17; // fixed for now; you can allow change if desired
+  const content = generateCube(size);
+  const blob = new Blob([content], {type:'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = grade_${size}cube.cube;
+  a.click();
+  setTimeout(()=> URL.revokeObjectURL(a.href), 2000);
+});
+
+// small helper: allow downloading the cube as zipped or changed size? not necessary for now
+
+// helper to reset canvas when no image
+function clearCanvas(){
+  ctx.fillStyle = "#050505";
+  ctx.fillRect(0,0, previewCanvas.width, previewCanvas.height);
+  ctx.font = "18px Inter, Arial";
+  ctx.fillStyle = "#666";
+  ctx.fillText("No image selected", 20, 40);
+}
+clearCanvas();
+
+</script>
+</body>
+</html>
